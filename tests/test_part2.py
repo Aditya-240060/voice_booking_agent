@@ -8,6 +8,7 @@ from datetime import date, timedelta
 import io
 import json
 import math
+import os
 from pathlib import Path
 import struct
 import tempfile
@@ -18,12 +19,13 @@ from unittest.mock import patch
 import wave
 
 from google.genai import types
+import numpy as np
 
 from app.agent import VoiceBookingAgent, infer_language, strip_markdown
 from app.db import BookingDB
 from app.llm import FALLBACK_MODEL, PRIMARY_MODEL, GeminiClient
 from app.models import AgentTurnResult, STTResult, TurnLatency, VoiceTurnOutput
-from app.stt import transcribe_audio
+from app.stt import DEFAULT_STT_FALLBACK_MODEL, DEFAULT_STT_MODEL, transcribe_audio
 from app.tools import BookingToolkit
 from app.tts import VOICE_EN, VOICE_HI, select_voice, split_sentences, stream_tts_chunks, synthesize_speech
 from app.voice_pipeline import VoiceCallSession, main as voice_pipeline_main
@@ -212,6 +214,7 @@ class TestPart2STT(unittest.TestCase):
         def fake_generate(*, model, contents, config=None):
             captured["model"] = model
             captured["contents"] = contents
+            captured["config"] = config
             return _make_text_response(
                 json.dumps(
                     {
@@ -226,13 +229,122 @@ class TestPart2STT(unittest.TestCase):
         fake_llm = GeminiClient(
             client=SimpleNamespace(models=SimpleNamespace(generate_content=fake_generate))
         )
-        res = transcribe_audio(speech_wav, "audio/wav", llm_client=fake_llm)
+        with patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("STT_MODEL", None)
+            res = transcribe_audio(speech_wav, "audio/wav", llm_client=fake_llm)
         self.assertFalse(res.is_unclear)
         self.assertEqual(res.language, "hinglish")
         self.assertEqual(res.text, "Mujhe kal 3 baje haircut chahiye")
         self.assertAlmostEqual(res.confidence, 0.94)
         self.assertAlmostEqual(res.duration_ms, 500.0, delta=5.0)
-        self.assertEqual(captured["model"], PRIMARY_MODEL)
+        self.assertEqual(captured["model"], DEFAULT_STT_MODEL)
+        self.assertEqual(captured["config"].temperature, 0.0)
+        self.assertEqual(captured["config"].thinking_config.thinking_budget, 0)
+
+        # Verify STT_MODEL env var override works
+        with patch.dict(os.environ, {"STT_MODEL": DEFAULT_STT_FALLBACK_MODEL}):
+            transcribe_audio(speech_wav, "audio/wav", llm_client=fake_llm)
+        self.assertEqual(captured["model"], DEFAULT_STT_FALLBACK_MODEL)
+
+    def test_wav_silence_trimming_and_peak_normalization(self) -> None:
+        sample_rate = 16000
+        lead_silence = np.zeros(int(sample_rate * 0.8), dtype=np.int16)
+        n_speech = int(sample_rate * 0.5)
+        t = np.arange(n_speech, dtype=np.float32)
+        speech_tone = (2000.0 * np.sin(2.0 * math.pi * 440.0 * t / sample_rate)).astype(np.int16)
+        trail_silence = np.zeros(int(sample_rate * 0.8), dtype=np.int16)
+        combined = np.concatenate([lead_silence, speech_tone, trail_silence])
+
+        buf = io.BytesIO()
+        with wave.open(buf, "wb") as wf:
+            wf.setnchannels(1)
+            wf.setsampwidth(2)
+            wf.setframerate(sample_rate)
+            wf.writeframes(combined.tobytes())
+        padded_wav = buf.getvalue()
+
+        sent_audio: dict[str, bytes] = {}
+
+        def fake_generate(*, model, contents, config=None):
+            sent_audio["bytes"] = contents[0].inline_data.data
+            sent_audio["prompt"] = contents[1].text
+            return _make_text_response(
+                json.dumps(
+                    {
+                        "text": "Book a haircut",
+                        "language": "en",
+                        "is_unclear": False,
+                        "confidence": 0.95,
+                    }
+                )
+            )
+
+        fake_llm = GeminiClient(
+            client=SimpleNamespace(models=SimpleNamespace(generate_content=fake_generate))
+        )
+        res = transcribe_audio(
+            padded_wav,
+            "audio/wav",
+            llm_client=fake_llm,
+            context_hint="Which service would you like to book?",
+        )
+        self.assertFalse(res.is_unclear)
+        self.assertIn("Which service would you like to book?", sent_audio["prompt"])
+        self.assertIn("UrbanCare", sent_audio["prompt"])
+
+        with wave.open(io.BytesIO(sent_audio["bytes"]), "rb") as out_wf:
+            out_frames = out_wf.readframes(out_wf.getnframes())
+            out_duration_ms = (out_wf.getnframes() / out_wf.getframerate()) * 1000.0
+        out_samples = np.frombuffer(out_frames, dtype=np.int16).astype(np.float32) / 32768.0
+        peak = float(np.max(np.abs(out_samples)))
+        # 500ms tone + ~150ms padding on each end (~800ms), far shorter than original 2100ms
+        self.assertLess(out_duration_ms, 1000.0)
+        self.assertGreater(out_duration_ms, 650.0)
+        self.assertAlmostEqual(peak, 0.85, delta=0.03)
+
+    def test_48khz_wav_diagnostics_last_input_and_plain_text_fallback(self) -> None:
+        wav_48k = _make_pcm_wav(duration_ms=600, amplitude=9000, sample_rate=48000)
+
+        def fake_plain_text(*, model, contents, config=None):
+            return _make_text_response("Hello I need a haircut")
+
+        fake_llm = GeminiClient(
+            client=SimpleNamespace(models=SimpleNamespace(generate_content=fake_plain_text))
+        )
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            diag_path = Path(tmp_dir) / "last_input.wav"
+            from app import stt as stt_mod
+
+            with self.assertLogs("app.stt", level="INFO") as logs, patch.object(
+                stt_mod, "_save_last_input", side_effect=lambda b: diag_path.write_bytes(b)
+            ):
+                res = transcribe_audio(wav_48k, "audio/wav", llm_client=fake_llm)
+
+            self.assertTrue(diag_path.exists())
+            self.assertEqual(diag_path.read_bytes(), wav_48k)
+
+        self.assertFalse(res.is_unclear)
+        self.assertEqual(res.text, "Hello I need a haircut")
+        self.assertAlmostEqual(res.duration_ms, 600.0, delta=5.0)
+        joined_logs = "\n".join(logs.output)
+        self.assertIn("sample_rate=48000 Hz", joined_logs)
+        self.assertIn("rms=", joined_logs)
+        self.assertIn("Gemini STT raw response:", joined_logs)
+
+    def test_stt_api_error_is_logged_and_raised(self) -> None:
+        wav_48k = _make_pcm_wav(duration_ms=400, amplitude=8000, sample_rate=48000)
+
+        def fail_api(*, model, contents, config=None):
+            raise RuntimeError("Network timeout in STT")
+
+        fake_llm = GeminiClient(
+            client=SimpleNamespace(models=SimpleNamespace(generate_content=fail_api))
+        )
+        with self.assertLogs("app.stt", level="ERROR") as err_logs:
+            with self.assertRaises(RuntimeError):
+                transcribe_audio(wav_48k, "audio/wav", llm_client=fake_llm)
+        self.assertIn("Gemini STT API call failed", "\n".join(err_logs.output))
 
 
 class TestPart2AgentAndPipeline(unittest.TestCase):
@@ -456,6 +568,37 @@ class TestPart2AgentAndPipeline(unittest.TestCase):
             round(lat.stt_ms + lat.llm_ms + lat.tts_first_audio_ms, 4),
             places=4,
         )
+
+    def test_voice_call_session_passes_context_hint_to_stt(self) -> None:
+        speech_wav = _make_pcm_wav(duration_ms=400, amplitude=9000)
+        stt_prompts: list[str] = []
+
+        def fake_generate(*, model, contents, config=None):
+            if isinstance(contents, list) and contents and getattr(contents[0], "inline_data", None):
+                stt_prompts.append(contents[1].text)
+                return _make_text_response(
+                    json.dumps(
+                        {
+                            "text": "Mera naam Aarav hai",
+                            "language": "hinglish",
+                            "is_unclear": False,
+                            "confidence": 0.92,
+                        }
+                    )
+                )
+            if len(contents) == 1:
+                return _make_text_response("Aapka naam aur phone number bataiye?")
+            return _make_text_response("Shukriya Aarav ji!")
+
+        fake_llm = GeminiClient(
+            client=SimpleNamespace(models=SimpleNamespace(generate_content=fake_generate))
+        )
+        session = VoiceCallSession(db=self.db, llm_client=fake_llm)
+        asyncio.run(session.process_text_turn("Haircut book karna hai", generate_audio=False))
+        out = asyncio.run(session.process_audio_turn(speech_wav, generate_audio=False))
+        self.assertEqual(out.transcript, "Mera naam Aarav hai")
+        self.assertEqual(len(stt_prompts), 1)
+        self.assertIn("Aapka naam aur phone number bataiye?", stt_prompts[0])
 
     def test_cli_smoke_entry_point_no_audio(self) -> None:
         fake_llm = GeminiClient(

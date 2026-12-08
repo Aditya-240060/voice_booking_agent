@@ -4,3 +4,4 @@ __pycache__/
 *.pyc
 *.db
 data/generated_calls/
+data/last_input.wav

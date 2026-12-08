@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UrbanCare Clinic &amp; Salon — Hinglish Voice Agent</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="top-bar">
+      <div class="brand">
+        <div class="brand-badge" aria-hidden="true">UC</div>
+        <div>
+          <h1>UrbanCare Clinic &amp; Salon</h1>
+          <p class="subtitle">Hinglish &amp; English AI Receptionist Console &middot; 10:00&ndash;19:00 IST</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <div id="agentStatePill" class="status-pill state-idle">
+          <span class="dot"></span>
+          <span id="agentStateText">Idle</span>
+        </div>
+        <button id="resetSessionBtn" class="btn btn-ghost" type="button">Reset Call</button>
+      </div>
+    </header>
+
+    <div id="handoffBanner" class="handoff-banner hidden" role="alert">
+      <div class="handoff-banner-content">
+        <span class="handoff-badge">HUMAN HANDOFF ACTIVE</span>
+        <div id="handoffBannerText" class="handoff-text"></div>
+      </div>
+    </div>
+
+    <main class="main-grid">
+      <section class="panel conversation-panel">
+        <div class="panel-header">
+          <div>
+            <h2>Live Call &amp; Transcript</h2>
+            <span id="sessionLabel" class="muted-meta">Session: not started</span>
+          </div>
+          <div class="mic-status-wrap">
+            <span id="micBadge" class="mic-badge mic-off">Mic Off</span>
+            <div class="vad-meter" title="Live microphone input RMS level">
+              <div id="vadMeterFill" class="vad-meter-fill"></div>
+              <div id="vadThresholdMarker" class="vad-threshold-marker" title="Dynamic speech threshold"></div>
+            </div>
+            <span id="rmsReadout" class="rms-readout">RMS 0.000</span>
+          </div>
+        </div>
+
+        <div class="call-controls">
+          <button id="callToggleBtn" class="btn btn-primary" type="button">Start Call</button>
+
+          <label class="mode-toggle" title="Switch between automatic 1.2s VAD and Push-to-Talk">
+            <input id="pttToggle" type="checkbox" />
+            <span>Push-to-Talk Mode</span>
+          </label>
+
+          <button id="pttHoldBtn" class="btn btn-secondary hidden" type="button" disabled title="Hold to speak, click to toggle, or press Space">
+            Hold to Speak
+          </button>
+
+          <button id="interruptBtn" class="btn btn-danger" type="button" disabled>
+            Interrupt Now
+          </button>
+        </div>
+
+        <div class="latency-strip">
+          <div class="latency-group">
+            <span class="latency-label">Last Turn</span>
+            <div id="lastLatencyRow" class="latency-metrics">
+              <span>STT: <strong>&ndash;</strong></span>
+              <span>LLM: <strong>&ndash;</strong></span>
+              <span>TTS First: <strong>&ndash;</strong></span>
+              <span>Total: <strong>&ndash;</strong></span>
+            </div>
+          </div>
+          <div class="latency-group">
+            <span class="latency-label">Rolling Avg (<span id="turnCount">0</span> turns)</span>
+            <div id="avgLatencyRow" class="latency-metrics">
+              <span>STT: <strong>&ndash;</strong></span>
+              <span>LLM: <strong>&ndash;</strong></span>
+              <span>TTS First: <strong>&ndash;</strong></span>
+              <span>Total: <strong>&ndash;</strong></span>
+            </div>
+          </div>
+        </div>
+
+        <div id="transcriptLog" class="transcript-log">
+          <div class="empty-state">
+            Start a voice call (16kHz VAD or Push-to-Talk) or type a Hinglish/English message below.
+          </div>
+        </div>
+
+        <form id="textForm" class="text-input-bar">
+          <input
+            id="textInput"
+            type="text"
+            placeholder="Type message for silent test (e.g. Kal 3 baje Haircut book karna hai)..."
+            autocomplete="off"
+          />
+          <label class="audio-check">
+            <input id="textAudioCheckbox" type="checkbox" checked />
+            <span>TTS Audio</span>
+          </label>
+          <button id="sendTextBtn" class="btn btn-primary" type="submit">Send</button>
+        </form>
+      </section>
+
+      <aside class="sidebar">
+        <section class="panel sidebar-card">
+          <div class="panel-header">
+            <h2>Live Bookings</h2>
+            <button id="refreshStateBtn" class="btn btn-xs btn-ghost" type="button">Refresh</button>
+          </div>
+          <div id="bookingsList" class="card-list"></div>
+        </section>
+
+        <section class="panel sidebar-card">
+          <div class="panel-header">
+            <h2>Human Handoffs</h2>
+            <span id="handoffCountBadge" class="count-pill">0</span>
+          </div>
+          <div id="handoffsList" class="card-list"></div>
+        </section>
+
+        <section class="panel sidebar-card">
+          <div class="panel-header">
+            <h2>Services Menu</h2>
+          </div>
+          <div id="servicesList" class="services-list"></div>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

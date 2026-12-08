@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import os
 from pathlib import Path
+import threading
 import time
 from typing import Any
 
@@ -19,6 +20,30 @@ FALLBACK_MODEL = "gemini-3.5-flash"
 DEFAULT_TIMEOUT_MS = 25_000  # 25 seconds in google-genai HttpOptions (milliseconds)
 
 _PROJECT_ENV_PATH = Path(__file__).resolve().parent.parent / ".env"
+_CLIENT_LOCK = threading.RLock()
+_SHARED_CLIENTS: dict[tuple[str, int], genai.Client] = {}
+
+
+def reset_shared_clients() -> None:
+    """Clear cached genai.Client instances (primarily for test isolation)."""
+    with _CLIENT_LOCK:
+        _SHARED_CLIENTS.clear()
+
+
+def get_shared_genai_client(api_key: str, timeout_ms: int = DEFAULT_TIMEOUT_MS) -> Any:
+    """Return a reused genai.Client instance keyed by (api_key, timeout_ms)."""
+    cache_key = (api_key, timeout_ms)
+    with _CLIENT_LOCK:
+        cached = _SHARED_CLIENTS.get(cache_key)
+        if cached is not None:
+            return cached
+        created = genai.Client(
+            api_key=api_key,
+            http_options=types.HttpOptions(timeout=timeout_ms),
+        )
+        if isinstance(genai.Client, type) and isinstance(created, genai.Client):
+            _SHARED_CLIENTS[cache_key] = created
+        return created
 
 
 def _load_gemini_api_key(explicit_key: str | None = None) -> str:
@@ -62,6 +87,16 @@ def is_transient_503_error(exc: Exception) -> bool:
     return "503" in text or "UNAVAILABLE" in text
 
 
+def is_thinking_config_rejected(exc: Exception) -> bool:
+    """Return True if the Gemini endpoint rejected ThinkingConfig."""
+    code = _extract_error_code(exc)
+    status = str(getattr(exc, "status", "") or "").upper()
+    text = str(exc).lower()
+    if "thinking" in text:
+        return True
+    return code == 400 or "INVALID_ARGUMENT" in status
+
+
 class GeminiClient:
     """Wrapper around google.genai.Client with primary/fallback models and error handling."""
 
@@ -85,7 +120,7 @@ class GeminiClient:
         self.last_model_used: str | None = None
 
     def get_client(self) -> Any:
-        """Return an initialized google.genai.Client configured with a 25s HTTP timeout."""
+        """Return a reused google.genai.Client configured with a 25s HTTP timeout."""
         if self._client is not None:
             return self._client
 
@@ -94,10 +129,7 @@ class GeminiClient:
             raise RuntimeError(
                 "GEMINI_API_KEY is missing. Set it in .env or pass api_key to GeminiClient."
             )
-        self._client = genai.Client(
-            api_key=api_key,
-            http_options=types.HttpOptions(timeout=self.timeout_ms),
-        )
+        self._client = get_shared_genai_client(api_key=api_key, timeout_ms=self.timeout_ms)
         return self._client
 
     def _model_candidates(

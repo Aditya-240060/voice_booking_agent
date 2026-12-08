@@ -9,11 +9,12 @@ from typing import Any, Callable
 
 from google.genai import types
 
-from app.llm import GeminiClient, get_default_llm_client
+from app.llm import GeminiClient, get_default_llm_client, is_thinking_config_rejected
 from app.models import AgentTurnResult, LanguageCode, ToolResponse
 from app.tools import BookingToolkit
 
 MAX_TOOL_ROUNDS = 6
+MAX_VOICE_OUTPUT_TOKENS = 160
 
 _DEVANAGARI_RE = re.compile(r"[\u0900-\u097F]")
 _HINGLISH_RE = re.compile(
@@ -206,6 +207,8 @@ class VoiceBookingAgent:
         self.unclear_count: int = 0
         self.pending_confirmation: dict[str, Any] | None = None
         self.last_language: LanguageCode = "en"
+        self.active_handoff_id: str | None = None
+        self._supports_thinking_config: bool = True
         self._tools = [types.Tool(function_declarations=_build_tool_declarations())]
         self._tool_dispatch: dict[str, Callable[..., ToolResponse]] = {
             "list_services": self.toolkit.list_services,
@@ -223,6 +226,7 @@ class VoiceBookingAgent:
         self.unclear_count = 0
         self.pending_confirmation = None
         self.last_language = "en"
+        self.active_handoff_id = None
 
     def _build_system_instruction(self, active_language: LanguageCode) -> str:
         today = date.today()
@@ -270,6 +274,16 @@ class VoiceBookingAgent:
             f"I've created ticket {handoff_id} and am connecting you to a human receptionist now."
         )
 
+    def _already_handed_off_reply(self, language: LanguageCode, handoff_id: str) -> str:
+        if language in ("hi", "hinglish"):
+            return (
+                f"Aapki call pehle hi human receptionist ko transfer ki ja chuki hai, "
+                f"ticket number {handoff_id} hai."
+            )
+        return (
+            f"Your call has already been escalated to a human receptionist under ticket {handoff_id}."
+        )
+
     def _extract_known_caller(self) -> tuple[str, str]:
         if isinstance(self.pending_confirmation, dict):
             preview = self.pending_confirmation.get("booking_preview") or self.pending_confirmation.get("booking")
@@ -280,7 +294,45 @@ class VoiceBookingAgent:
                 )
         return "", ""
 
+    def _build_generate_config(
+        self, active_language: LanguageCode, *, include_thinking: bool
+    ) -> types.GenerateContentConfig:
+        kwargs: dict[str, Any] = {
+            "system_instruction": self._build_system_instruction(active_language),
+            "tools": self._tools,
+            "temperature": 0.3,
+            "max_output_tokens": MAX_VOICE_OUTPUT_TOKENS,
+        }
+        if include_thinking:
+            kwargs["thinking_config"] = types.ThinkingConfig(thinking_budget=0)
+        return types.GenerateContentConfig(**kwargs)
+
+    def _generate_with_low_latency(
+        self, contents: list[types.Content], active_language: LanguageCode
+    ) -> Any:
+        if self._supports_thinking_config:
+            config = self._build_generate_config(active_language, include_thinking=True)
+            try:
+                return self.llm.generate_content(contents=contents, config=config)
+            except Exception as exc:
+                if not is_thinking_config_rejected(exc):
+                    raise
+                self._supports_thinking_config = False
+
+        fallback_config = self._build_generate_config(active_language, include_thinking=False)
+        return self.llm.generate_content(contents=contents, config=fallback_config)
+
     def _execute_tool_call(self, name: str, args: dict[str, Any]) -> ToolResponse:
+        if name == "handoff_to_human" and self.active_handoff_id is not None:
+            return ToolResponse(
+                ok=True,
+                status="HANDOFF_CREATED",
+                message=(
+                    f"Human handoff ticket {self.active_handoff_id} is already active "
+                    "for this call."
+                ),
+                data={"handoff_id": self.active_handoff_id},
+            )
         fn = self._tool_dispatch.get(name)
         if fn is None:
             return ToolResponse(
@@ -311,6 +363,17 @@ class VoiceBookingAgent:
         if is_unclear or not cleaned_input:
             self.unclear_count += 1
             active_lang = language if language in ("en", "hi", "hinglish") else self.last_language
+            if self.active_handoff_id is not None:
+                llm_ms = round((time.perf_counter() - t_start) * 1000.0, 2)
+                return AgentTurnResult(
+                    reply_text=self._already_handed_off_reply(active_lang, self.active_handoff_id),
+                    language=active_lang,
+                    tool_calls=[],
+                    needs_confirmation=False,
+                    handoff_triggered=True,
+                    handoff_id=self.active_handoff_id,
+                    llm_ms=llm_ms,
+                )
             if self.unclear_count >= 2:
                 customer_name, phone = self._extract_known_caller()
                 handoff_resp = self.toolkit.handoff_to_human(
@@ -320,6 +383,7 @@ class VoiceBookingAgent:
                     summary="Caller audio was silent or unintelligible for two consecutive turns.",
                 )
                 handoff_id = handoff_resp.data.get("handoff_id")
+                self.active_handoff_id = str(handoff_id) if handoff_id else None
                 tool_entry = {
                     "name": "handoff_to_human",
                     "args": {
@@ -370,12 +434,7 @@ class VoiceBookingAgent:
         reply_text = ""
 
         for _ in range(MAX_TOOL_ROUNDS):
-            config = types.GenerateContentConfig(
-                system_instruction=self._build_system_instruction(active_lang),
-                tools=self._tools,
-                temperature=0.3,
-            )
-            response = self.llm.generate_content(contents=working_history, config=config)
+            response = self._generate_with_low_latency(working_history, active_lang)
             function_calls = getattr(response, "function_calls", None)
 
             if function_calls:
@@ -418,6 +477,8 @@ class VoiceBookingAgent:
                     elif tool_resp.status == "HANDOFF_CREATED":
                         handoff_triggered = True
                         handoff_id = tool_resp.data.get("handoff_id")
+                        if handoff_id:
+                            self.active_handoff_id = str(handoff_id)
                         self.pending_confirmation = None
 
                     fn_response_parts.append(

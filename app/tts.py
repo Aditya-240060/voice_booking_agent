@@ -123,7 +123,7 @@ async def stream_tts_chunks(
                     if raw_data:
                         audio_bytes = bytes(raw_data)
                         if first_chunk_ms is None:
-                            first_chunk_ms = round((time.perf_counter() - t_start) * 1000.0, 2)
+                            first_chunk_ms = round((time.perf_counter() - t_start) * 1000.0, 4)
                         yield audio_bytes, first_chunk_ms
         finally:
             await _close_aiter(stream_iter)

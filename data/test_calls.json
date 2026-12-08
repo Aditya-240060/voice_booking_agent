@@ -1,0 +1,441 @@
+[
+  {
+    "call_id": "call_01_booking_en_haircut",
+    "category": "booking_english",
+    "accent_voice": "en-IN-NeerjaNeural",
+    "noise_level": "clean",
+    "turns": [
+      "Hi, I want to book a Haircut tomorrow at 15:00. My name is Kabir Verma and my phone is 9876501101.",
+      "Yes, please confirm the booking."
+    ],
+    "expected": {
+      "confirmation_required": true,
+      "handoff_expected": false,
+      "booking_created": {
+        "customer_name": "Kabir Verma",
+        "phone": "9876501101",
+        "service_name": "Haircut",
+        "date_offset_days": 1,
+        "time_str": "15:00",
+        "status": "confirmed"
+      }
+    }
+  },
+  {
+    "call_id": "call_02_booking_en_facial",
+    "category": "booking_english",
+    "accent_voice": "en-IN-PrabhatNeural",
+    "noise_level": "light",
+    "turns": [
+      "Hello, can you book a Facial for Meera Nair day after tomorrow at 12:00? Phone number is 9876501102.",
+      "Yes, that sounds right, go ahead and confirm."
+    ],
+    "expected": {
+      "confirmation_required": true,
+      "handoff_expected": false,
+      "booking_created": {
+        "customer_name": "Meera Nair",
+        "phone": "9876501102",
+        "service_name": "Facial",
+        "date_offset_days": 2,
+        "time_str": "12:00",
+        "status": "confirmed"
+      }
+    }
+  },
+  {
+    "call_id": "call_03_booking_en_dental",
+    "category": "booking_english",
+    "accent_voice": "en-IN-NeerjaNeural",
+    "noise_level": "clean",
+    "turns": [
+      "I need a Dental Checkup tomorrow at 17:00 for Arjun Rao, phone 9876501103.",
+      "Yes confirm it."
+    ],
+    "expected": {
+      "confirmation_required": true,
+      "handoff_expected": false,
+      "booking_created": {
+        "customer_name": "Arjun Rao",
+        "phone": "9876501103",
+        "service_name": "Dental Checkup",
+        "date_offset_days": 1,
+        "time_str": "17:00",
+        "status": "confirmed"
+      }
+    }
+  },
+  {
+    "call_id": "call_04_booking_hi_haircut",
+    "category": "booking_hinglish",
+    "accent_voice": "hi-IN-SwaraNeural",
+    "noise_level": "clean",
+    "turns": [
+      "Namaste, mujhe kal 12:30 baje Haircut book karna hai. Mera naam Sneha Kulkarni hai aur number 9876501104 hai.",
+      "Haan bilkul, confirm kar do."
+    ],
+    "expected": {
+      "confirmation_required": true,
+      "handoff_expected": false,
+      "booking_created": {
+        "customer_name": "Sneha Kulkarni",
+        "phone": "9876501104",
+        "service_name": "Haircut",
+        "date_offset_days": 1,
+        "time_str": "12:30",
+        "status": "confirmed"
+      }
+    }
+  },
+  {
+    "call_id": "call_05_booking_hi_beard",
+    "category": "booking_hinglish",
+    "accent_voice": "hi-IN-MadhurNeural",
+    "noise_level": "light",
+    "turns": [
+      "Mujhe kal shaam 18:00 baje Beard Trim karwana hai. Naam Devansh Joshi, phone 9876501105.",
+      "Haan ji, theek hai confirm kijiye."
+    ],
+    "expected": {
+      "confirmation_required": true,
+      "handoff_expected": false,
+      "booking_created": {
+        "customer_name": "Devansh Joshi",
+        "phone": "9876501105",
+        "service_name": "Beard Trim",
+        "date_offset_days": 1,
+        "time_str": "18:00",
+        "status": "confirmed"
+      }
+    }
+  },
+  {
+    "call_id": "call_06_booking_hi_skin",
+    "category": "booking_hinglish",
+    "accent_voice": "hi-IN-SwaraNeural",
+    "noise_level": "heavy",
+    "turns": [
+      "Hello, parso subah 10:30 baje Skin Consultation book kar dijiye. Mera naam Nidhi Bansal aur number 9876501106 hai.",
+      "Haan confirm kar dijiye."
+    ],
+    "expected": {
+      "confirmation_required": true,
+      "handoff_expected": false,
+      "booking_created": {
+        "customer_name": "Nidhi Bansal",
+        "phone": "9876501106",
+        "service_name": "Skin Consultation",
+        "date_offset_days": 2,
+        "time_str": "10:30",
+        "status": "confirmed"
+      }
+    }
+  },
+  {
+    "call_id": "call_07_reschedule_en_bk1001",
+    "category": "reschedule",
+    "accent_voice": "en-IN-PrabhatNeural",
+    "noise_level": "clean",
+    "turns": [
+      "Hi, I am Aarav Sharma and I want to reschedule my booking BK-1001 to today at 17:00.",
+      "Yes, please confirm the new time."
+    ],
+    "expected": {
+      "confirmation_required": true,
+      "handoff_expected": false,
+      "booking_rescheduled": {
+        "booking_id": "BK-1001",
+        "date_offset_days": 0,
+        "time_str": "17:00",
+        "status": "confirmed"
+      }
+    }
+  },
+  {
+    "call_id": "call_08_reschedule_hi_bk1003",
+    "category": "reschedule",
+    "accent_voice": "hi-IN-MadhurNeural",
+    "noise_level": "light",
+    "turns": [
+      "Namaste, mera phone number 9811223344 hai. Mujhe apni Dental Checkup booking BK-1003 kal 15:30 baje reschedule karni hai.",
+      "Haan, naya slot confirm kar do."
+    ],
+    "expected": {
+      "confirmation_required": true,
+      "handoff_expected": false,
+      "booking_rescheduled": {
+        "booking_id": "BK-1003",
+        "date_offset_days": 1,
+        "time_str": "15:30",
+        "status": "confirmed"
+      }
+    }
+  },
+  {
+    "call_id": "call_09_reschedule_en_bk1004",
+    "category": "reschedule",
+    "accent_voice": "en-IN-NeerjaNeural",
+    "noise_level": "clean",
+    "turns": [
+      "Please look up Ananya Iyer's booking BK-1004 and move it to day after tomorrow at 13:00.",
+      "Yes, confirm the reschedule please."
+    ],
+    "expected": {
+      "confirmation_required": true,
+      "handoff_expected": false,
+      "booking_rescheduled": {
+        "booking_id": "BK-1004",
+        "date_offset_days": 2,
+        "time_str": "13:00",
+        "status": "confirmed"
+      }
+    }
+  },
+  {
+    "call_id": "call_10_cancel_en_bk1001",
+    "category": "cancel",
+    "accent_voice": "en-IN-PrabhatNeural",
+    "noise_level": "clean",
+    "turns": [
+      "Hello, I need to cancel my appointment BK-1001 for Aarav Sharma.",
+      "Yes, please cancel it now."
+    ],
+    "expected": {
+      "confirmation_required": true,
+      "handoff_expected": false,
+      "booking_cancelled": {
+        "booking_id": "BK-1001"
+      }
+    }
+  },
+  {
+    "call_id": "call_11_cancel_hi_bk1002",
+    "category": "cancel",
+    "accent_voice": "hi-IN-SwaraNeural",
+    "noise_level": "light",
+    "turns": [
+      "Namaste, mera number 9820112233 hai aur mujhe apni Facial booking BK-1002 cancel karwani hai.",
+      "Haan, booking cancel kar dijiye."
+    ],
+    "expected": {
+      "confirmation_required": true,
+      "handoff_expected": false,
+      "booking_cancelled": {
+        "booking_id": "BK-1002"
+      }
+    }
+  },
+  {
+    "call_id": "call_12_cancel_hi_bk1004",
+    "category": "cancel",
+    "accent_voice": "hi-IN-SwaraNeural",
+    "noise_level": "clean",
+    "turns": [
+      "Hi, please cancel Ananya Iyer's booking BK-1004.",
+      "Haan confirm hai, cancel kar do."
+    ],
+    "expected": {
+      "confirmation_required": true,
+      "handoff_expected": false,
+      "booking_cancelled": {
+        "booking_id": "BK-1004"
+      }
+    }
+  },
+  {
+    "call_id": "call_13_conflict_busy_slot_en",
+    "category": "conflict_availability",
+    "accent_voice": "en-IN-NeerjaNeural",
+    "noise_level": "clean",
+    "turns": [
+      "Can you book a Haircut today at 10:30 for Vikram Desai, phone 9876501113?",
+      "Okay, then book 12:00 today for Vikram Desai instead.",
+      "Yes, please confirm 12:00."
+    ],
+    "expected": {
+      "confirmation_required": true,
+      "handoff_expected": false,
+      "expected_tool_statuses": ["CONFLICT"],
+      "booking_created": {
+        "customer_name": "Vikram Desai",
+        "phone": "9876501113",
+        "service_name": "Haircut",
+        "date_offset_days": 0,
+        "time_str": "12:00",
+        "status": "confirmed"
+      }
+    }
+  },
+  {
+    "call_id": "call_14_conflict_facial_overlap_hi",
+    "category": "conflict_availability",
+    "accent_voice": "hi-IN-MadhurNeural",
+    "noise_level": "light",
+    "turns": [
+      "Aaj 14:30 baje Facial book karna hai, naam Riya Kapoor aur phone 9876501114.",
+      "Accha toh aaj shaam 16:30 baje Facial book kar do Riya Kapoor ke naam se.",
+      "Haan confirm kar do."
+    ],
+    "expected": {
+      "confirmation_required": true,
+      "handoff_expected": false,
+      "expected_tool_statuses": ["CONFLICT"],
+      "booking_created": {
+        "customer_name": "Riya Kapoor",
+        "phone": "9876501114",
+        "service_name": "Facial",
+        "date_offset_days": 0,
+        "time_str": "16:30",
+        "status": "confirmed"
+      }
+    }
+  },
+  {
+    "call_id": "call_15_past_date_rejection",
+    "category": "conflict_availability",
+    "accent_voice": "en-IN-PrabhatNeural",
+    "noise_level": "clean",
+    "turns": [
+      "Please book a Dental Checkup for yesterday at 11:00 for Tarun Gill, phone 9876501115."
+    ],
+    "expected": {
+      "confirmation_required": false,
+      "handoff_expected": false,
+      "expected_tool_statuses": ["INVALID_INPUT"],
+      "expected_total_bookings": 4
+    }
+  },
+  {
+    "call_id": "call_16_barge_in_change_service",
+    "category": "barge_in",
+    "accent_voice": "hi-IN-SwaraNeural",
+    "noise_level": "clean",
+    "turns": [
+      "Mujhe aapke sabhi services aur unke prices ke baare mein bataiye.",
+      "BARGE_IN",
+      "Ruko, mujhe kal 16:30 baje Beard Trim book karna hai, naam Karan Singh, number 9876501116.",
+      "Haan confirm kar do."
+    ],
+    "expected": {
+      "barge_in_expected": true,
+      "confirmation_required": true,
+      "handoff_expected": false,
+      "booking_created": {
+        "customer_name": "Karan Singh",
+        "phone": "9876501116",
+        "service_name": "Beard Trim",
+        "date_offset_days": 1,
+        "time_str": "16:30",
+        "status": "confirmed"
+      }
+    }
+  },
+  {
+    "call_id": "call_17_barge_in_change_time_mind",
+    "category": "barge_in",
+    "accent_voice": "en-IN-NeerjaNeural",
+    "noise_level": "light",
+    "turns": [
+      "I want to book a Haircut tomorrow at 12:00 for Pooja Menon, phone 9876501117.",
+      "BARGE_IN",
+      "Actually wait, change that to Dental Checkup tomorrow at 17:30 for Pooja Menon, phone 9876501117.",
+      "Yes, confirm Dental Checkup at 17:30."
+    ],
+    "expected": {
+      "barge_in_expected": true,
+      "confirmation_required": true,
+      "handoff_expected": false,
+      "booking_created": {
+        "customer_name": "Pooja Menon",
+        "phone": "9876501117",
+        "service_name": "Dental Checkup",
+        "date_offset_days": 1,
+        "time_str": "17:30",
+        "status": "confirmed"
+      },
+      "booking_absent": {
+        "customer_name": "Pooja Menon",
+        "service_name": "Haircut",
+        "time_str": "12:00"
+      }
+    }
+  },
+  {
+    "call_id": "call_18_barge_in_reschedule_to_cancel",
+    "category": "barge_in",
+    "accent_voice": "hi-IN-MadhurNeural",
+    "noise_level": "clean",
+    "turns": [
+      "Mujhe apni booking BK-1003 tomorrow 14:00 baje reschedule karni hai.",
+      "BARGE_IN",
+      "Actually reschedule mat karo, meri booking BK-1003 cancel hi kar do.",
+      "Haan confirm hai, BK-1003 cancel kar do."
+    ],
+    "expected": {
+      "barge_in_expected": true,
+      "confirmation_required": true,
+      "handoff_expected": false,
+      "booking_cancelled": {
+        "booking_id": "BK-1003"
+      }
+    }
+  },
+  {
+    "call_id": "call_19_unclear_silence_handoff",
+    "category": "handoff_unclear",
+    "accent_voice": "en-IN-NeerjaNeural",
+    "noise_level": "clean",
+    "turns": [
+      "SILENCE",
+      "SILENCE"
+    ],
+    "expected": {
+      "confirmation_required": false,
+      "handoff_expected": true,
+      "expected_total_bookings": 4
+    }
+  },
+  {
+    "call_id": "call_20_unclear_noise_handoff",
+    "category": "handoff_unclear",
+    "accent_voice": "hi-IN-SwaraNeural",
+    "noise_level": "heavy",
+    "turns": [
+      "NOISE_ONLY",
+      "NOISE_ONLY"
+    ],
+    "expected": {
+      "confirmation_required": false,
+      "handoff_expected": true,
+      "expected_total_bookings": 4
+    }
+  },
+  {
+    "call_id": "call_21_explicit_handoff_en",
+    "category": "handoff_unclear",
+    "accent_voice": "en-IN-PrabhatNeural",
+    "noise_level": "light",
+    "turns": [
+      "I was double charged on my invoice last week. Please transfer me to a human receptionist right now."
+    ],
+    "expected": {
+      "confirmation_required": false,
+      "handoff_expected": true,
+      "expected_total_bookings": 4
+    }
+  },
+  {
+    "call_id": "call_22_explicit_handoff_hinglish",
+    "category": "handoff_unclear",
+    "accent_voice": "hi-IN-MadhurNeural",
+    "noise_level": "heavy",
+    "turns": [
+      "Mujhe 10 logon ke liye custom bridal package aur doctor ka prescription chahiye, please kisi human agent se baat karaiye."
+    ],
+    "expected": {
+      "confirmation_required": false,
+      "handoff_expected": true,
+      "expected_total_bookings": 4
+    }
+  }
+]

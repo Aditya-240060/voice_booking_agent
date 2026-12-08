@@ -15,6 +15,8 @@ ToolStatus = Literal[
     "HANDOFF_CREATED",
 ]
 
+LanguageCode = Literal["en", "hi", "hinglish", "unknown"]
+
 
 class ServiceInfo(BaseModel):
     """Represents a bookable clinic or salon service."""
@@ -71,3 +73,40 @@ class TurnLatency(BaseModel):
     llm_ms: float = 0.0
     tts_first_audio_ms: float = 0.0
     total_ms: float = 0.0
+
+
+class STTResult(BaseModel):
+    """Structured speech-to-text output with language and clarity flags."""
+
+    text: str = ""
+    language: LanguageCode = "unknown"
+    is_unclear: bool = False
+    confidence: float = Field(default=0.0, ge=0.0, le=1.0)
+    duration_ms: float = 0.0
+
+
+class AgentTurnResult(BaseModel):
+    """Response produced by VoiceBookingAgent for one conversational turn."""
+
+    reply_text: str
+    language: LanguageCode = "en"
+    tool_calls: list[dict[str, Any]] = Field(default_factory=list)
+    needs_confirmation: bool = False
+    handoff_triggered: bool = False
+    handoff_id: str | None = None
+    llm_ms: float = 0.0
+
+
+class VoiceTurnOutput(BaseModel):
+    """End-to-end output of a single voice or text turn in VoiceCallSession."""
+
+    transcript: str = ""
+    reply_text: str = ""
+    language: LanguageCode = "en"
+    is_unclear: bool = False
+    tool_calls: list[dict[str, Any]] = Field(default_factory=list)
+    handoff_triggered: bool = False
+    audio_bytes: bytes = b""
+    audio_mime: str = "audio/mpeg"
+    latency: TurnLatency = Field(default_factory=TurnLatency)
+    cancelled: bool = False
